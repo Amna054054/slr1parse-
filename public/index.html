@@ -1,0 +1,1151 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>SLR(1) Parser — Compiler Construction</title>
+  <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;600&family=Inter:wght@300;400;500;600;700&display=swap" rel="stylesheet" />
+  <style>
+    :root {
+      --bg: #0d1117;
+      --surface: #161b22;
+      --surface2: #21262d;
+      --border: #30363d;
+      --accent: #58a6ff;
+      --accent2: #3fb950;
+      --accent3: #f78166;
+      --accent4: #d2a8ff;
+      --text: #e6edf3;
+      --text-muted: #8b949e;
+      --shift: #1f6feb;
+      --reduce: #388bfd;
+      --accept: #238636;
+      --error: #da3633;
+    }
+
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+
+    body {
+      font-family: 'Inter', sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      min-height: 100vh;
+      line-height: 1.6;
+    }
+
+    /* ── Header ── */
+    header {
+      border-bottom: 1px solid var(--border);
+      padding: 16px 32px;
+      display: flex;
+      align-items: center;
+      gap: 16px;
+      background: var(--surface);
+    }
+
+    .logo {
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 18px;
+      font-weight: 600;
+      color: var(--accent);
+      letter-spacing: -0.5px;
+    }
+
+    .logo span { color: var(--text-muted); font-weight: 400; }
+
+    .badge {
+      font-size: 11px;
+      font-weight: 600;
+      background: #1f6feb33;
+      color: var(--accent);
+      border: 1px solid #1f6feb66;
+      border-radius: 12px;
+      padding: 2px 10px;
+      letter-spacing: 0.5px;
+    }
+
+    /* ── Layout ── */
+    .layout {
+      display: grid;
+      grid-template-columns: 380px 1fr;
+      min-height: calc(100vh - 57px);
+    }
+
+    /* ── Sidebar ── */
+    .sidebar {
+      border-right: 1px solid var(--border);
+      padding: 24px;
+      display: flex;
+      flex-direction: column;
+      gap: 20px;
+      overflow-y: auto;
+      max-height: calc(100vh - 57px);
+      position: sticky;
+      top: 0;
+    }
+
+    .section-label {
+      font-size: 11px;
+      font-weight: 600;
+      text-transform: uppercase;
+      letter-spacing: 1px;
+      color: var(--text-muted);
+      margin-bottom: 8px;
+    }
+
+    textarea {
+      width: 100%;
+      background: var(--surface2);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      color: var(--text);
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 13px;
+      padding: 12px;
+      resize: vertical;
+      min-height: 140px;
+      outline: none;
+      transition: border-color 0.2s;
+      line-height: 1.8;
+    }
+    textarea:focus { border-color: var(--accent); }
+
+    .examples {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+    }
+
+    .example-btn {
+      font-size: 11px;
+      padding: 4px 10px;
+      background: var(--surface2);
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      color: var(--text-muted);
+      cursor: pointer;
+      transition: all 0.15s;
+      font-family: 'JetBrains Mono', monospace;
+    }
+    .example-btn:hover { border-color: var(--accent); color: var(--accent); }
+
+    input[type="text"] {
+      width: 100%;
+      background: var(--surface2);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      color: var(--text);
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 13px;
+      padding: 10px 12px;
+      outline: none;
+      transition: border-color 0.2s;
+    }
+    input[type="text"]:focus { border-color: var(--accent2); }
+
+    .btn {
+      width: 100%;
+      padding: 11px 16px;
+      border-radius: 8px;
+      border: none;
+      font-family: 'Inter', sans-serif;
+      font-size: 14px;
+      font-weight: 600;
+      cursor: pointer;
+      transition: all 0.15s;
+      letter-spacing: 0.2px;
+    }
+
+    .btn-primary {
+      background: var(--accent);
+      color: #0d1117;
+    }
+    .btn-primary:hover { background: #79bfff; transform: translateY(-1px); }
+    .btn-primary:active { transform: translateY(0); }
+
+    .btn-parse {
+      background: var(--accent2);
+      color: #0d1117;
+    }
+    .btn-parse:hover { background: #56d364; transform: translateY(-1px); }
+
+    /* ── Main content ── */
+    .main {
+      padding: 24px;
+      display: flex;
+      flex-direction: column;
+      gap: 24px;
+      overflow-y: auto;
+    }
+
+    /* ── Tabs ── */
+    .tabs {
+      display: flex;
+      gap: 4px;
+      border-bottom: 1px solid var(--border);
+      padding-bottom: -1px;
+    }
+
+    .tab {
+      padding: 8px 18px;
+      font-size: 13px;
+      font-weight: 500;
+      color: var(--text-muted);
+      cursor: pointer;
+      border-bottom: 2px solid transparent;
+      transition: all 0.15s;
+      border-radius: 4px 4px 0 0;
+    }
+    .tab:hover { color: var(--text); }
+    .tab.active {
+      color: var(--accent);
+      border-bottom-color: var(--accent);
+    }
+
+    .tab-content { display: none; }
+    .tab-content.active { display: block; }
+
+    /* ── Cards ── */
+    .card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      overflow: hidden;
+    }
+
+    .card-header {
+      padding: 14px 18px;
+      border-bottom: 1px solid var(--border);
+      font-size: 13px;
+      font-weight: 600;
+      color: var(--text-muted);
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      background: var(--surface2);
+    }
+
+    .card-body { padding: 16px 18px; }
+
+    /* ── Parse table ── */
+    .table-scroll { overflow-x: auto; }
+
+    table {
+      border-collapse: collapse;
+      font-size: 12px;
+      font-family: 'JetBrains Mono', monospace;
+      width: 100%;
+    }
+
+    th {
+      background: var(--surface2);
+      color: var(--text-muted);
+      padding: 8px 14px;
+      text-align: center;
+      font-weight: 600;
+      border: 1px solid var(--border);
+      white-space: nowrap;
+    }
+
+    th.section-header {
+      background: #1f6feb22;
+      color: var(--accent);
+    }
+    th.section-header-goto {
+      background: #3fb95022;
+      color: var(--accent2);
+    }
+
+    td {
+      padding: 7px 14px;
+      border: 1px solid var(--border);
+      text-align: center;
+      white-space: nowrap;
+    }
+
+    td.state-col {
+      background: var(--surface2);
+      color: var(--text-muted);
+      font-weight: 600;
+    }
+
+    td.shift { color: var(--accent); }
+    td.reduce { color: var(--accent4); }
+    td.accept { color: var(--accent2); font-weight: 700; }
+    td.goto-val { color: var(--accent2); }
+    td.conflict { color: var(--accent3); font-weight: 700; }
+
+    tr:hover td { background: #ffffff08; }
+
+    /* ── FIRST/FOLLOW ── */
+    .sets-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 16px;
+    }
+
+    .set-item {
+      display: flex;
+      align-items: flex-start;
+      gap: 10px;
+      padding: 10px 14px;
+      border-radius: 8px;
+      background: var(--surface2);
+      border: 1px solid var(--border);
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 13px;
+    }
+
+    .set-nt {
+      color: var(--accent4);
+      font-weight: 600;
+      min-width: 60px;
+    }
+
+    .set-eq { color: var(--text-muted); }
+    .set-vals { color: var(--text); }
+
+    /* ── States viewer ── */
+    .states-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(280px, 1fr));
+      gap: 12px;
+    }
+
+    .state-card {
+      background: var(--surface2);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      overflow: hidden;
+    }
+
+    .state-card-header {
+      padding: 8px 14px;
+      background: #1f6feb18;
+      border-bottom: 1px solid var(--border);
+      font-size: 12px;
+      font-weight: 700;
+      color: var(--accent);
+      font-family: 'JetBrains Mono', monospace;
+    }
+
+    .state-items {
+      padding: 10px 14px;
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+    }
+
+    .state-item {
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 12px;
+      color: var(--text);
+    }
+
+    .state-item .dot { color: var(--accent3); font-weight: 700; }
+
+    .state-transitions {
+      padding: 8px 14px;
+      border-top: 1px solid var(--border);
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+    }
+
+    .transition-tag {
+      font-size: 11px;
+      font-family: 'JetBrains Mono', monospace;
+      padding: 2px 8px;
+      border-radius: 4px;
+    }
+
+    .transition-tag.terminal { background: #1f6feb22; color: var(--accent); }
+    .transition-tag.nonterminal { background: #3fb95022; color: var(--accent2); }
+
+    /* ── Parse trace ── */
+    .trace-table table { font-size: 11px; }
+    .trace-table td { text-align: left; padding: 6px 10px; }
+    .trace-table td:first-child { 
+      text-align: center;
+      color: var(--text-muted);
+      font-weight: 600;
+      min-width: 32px;
+    }
+
+    .trace-action { color: var(--accent); }
+    .trace-action.shift { color: var(--accent); }
+    .trace-action.reduce { color: var(--accent4); }
+    .trace-action.accept { color: var(--accent2); font-weight: 700; }
+    .trace-action.error { color: var(--accent3); }
+
+    .result-banner {
+      padding: 14px 18px;
+      border-radius: 10px;
+      font-weight: 600;
+      font-size: 15px;
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+    .result-banner.accepted { background: #238636; color: #fff; }
+    .result-banner.rejected { background: #da3633; color: #fff; }
+
+    /* ── Productions list ── */
+    .productions-list {
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+
+    .prod-item {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      padding: 8px 14px;
+      background: var(--surface2);
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 13px;
+    }
+
+    .prod-index {
+      color: var(--text-muted);
+      font-size: 11px;
+      min-width: 28px;
+    }
+
+    .prod-lhs { color: var(--accent4); font-weight: 600; }
+    .prod-arrow { color: var(--text-muted); }
+    .prod-rhs { color: var(--text); }
+
+    /* ── Conflicts ── */
+    .conflict-banner {
+      padding: 12px 16px;
+      background: #da363322;
+      border: 1px solid #da363366;
+      border-radius: 8px;
+      font-size: 13px;
+      color: var(--accent3);
+      margin-bottom: 12px;
+    }
+
+    /* ── Status bar ── */
+    .status-bar {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      padding: 8px 12px;
+      background: var(--surface2);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      font-size: 12px;
+      color: var(--text-muted);
+      font-family: 'JetBrains Mono', monospace;
+    }
+
+    .status-dot { width: 8px; height: 8px; border-radius: 50%; }
+    .status-dot.ok { background: var(--accent2); }
+    .status-dot.warn { background: #d29922; }
+    .status-dot.err { background: var(--accent3); }
+    .status-dot.idle { background: var(--text-muted); }
+
+    /* ── Empty state ── */
+    .empty-state {
+      text-align: center;
+      padding: 60px 20px;
+      color: var(--text-muted);
+    }
+
+    .empty-state .icon { font-size: 48px; margin-bottom: 12px; }
+    .empty-state h3 { font-size: 16px; margin-bottom: 6px; color: var(--text); }
+    .empty-state p { font-size: 13px; }
+
+    /* ── Separator ── */
+    hr {
+      border: none;
+      border-top: 1px solid var(--border);
+      margin: 4px 0;
+    }
+
+    /* ── Scrollbars ── */
+    ::-webkit-scrollbar { width: 6px; height: 6px; }
+    ::-webkit-scrollbar-track { background: transparent; }
+    ::-webkit-scrollbar-thumb { background: var(--border); border-radius: 3px; }
+
+    /* Stack display */
+    .stack-display {
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 11px;
+      max-width: 200px;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      direction: rtl;
+      text-align: left;
+    }
+  </style>
+</head>
+<body>
+
+<header>
+  <div class="logo">SLR<span>(1)</span> Parser</div>
+  <div class="badge">Compiler Construction</div>
+</header>
+
+<div class="layout">
+  <!-- ══ SIDEBAR ══ -->
+  <aside class="sidebar">
+    <div>
+      <div class="section-label">Grammar</div>
+      <textarea id="grammarInput" placeholder="E -> E + T | T
+T -> T * F | F
+F -> ( E ) | id" rows="7">E -> E + T | T
+T -> T * F | F
+F -> ( E ) | id</textarea>
+      <div style="margin-top:8px">
+        <div class="section-label" style="margin-bottom:6px">Presets</div>
+        <div class="examples">
+          <button class="example-btn" onclick="loadExample('expr')">Expr</button>
+          <button class="example-btn" onclick="loadExample('simple')">Simple</button>
+          <button class="example-btn" onclick="loadExample('assign')">Assign</button>
+          <button class="example-btn" onclick="loadExample('epsilon')">ε-prod</button>
+        </div>
+      </div>
+    </div>
+
+    <div>
+      <button class="btn btn-primary" onclick="buildParser()">⚙ Build SLR(1) Parser</button>
+    </div>
+
+    <hr />
+
+    <div>
+      <div class="section-label">Input String to Parse</div>
+      <input type="text" id="inputString" placeholder="id + id * id" value="id + id * id" />
+      <div style="margin-top:8px">
+        <button class="btn btn-parse" onclick="parseInput()">▶ Parse Input</button>
+      </div>
+    </div>
+
+    <hr />
+
+    <div id="statusBar" class="status-bar">
+      <div class="status-dot idle" id="statusDot"></div>
+      <span id="statusText">Ready — build a parser to start</span>
+    </div>
+  </aside>
+
+  <!-- ══ MAIN ══ -->
+  <main class="main">
+    <div class="tabs">
+      <div class="tab active" onclick="switchTab('overview')">Overview</div>
+      <div class="tab" onclick="switchTab('states')">LR(0) States</div>
+      <div class="tab" onclick="switchTab('table')">Parse Table</div>
+      <div class="tab" onclick="switchTab('sets')">FIRST / FOLLOW</div>
+      <div class="tab" onclick="switchTab('trace')">Parse Trace</div>
+    </div>
+
+    <!-- ── Overview ── -->
+    <div id="tab-overview" class="tab-content active">
+      <div id="overviewContent">
+        <div class="empty-state">
+          <div class="icon">⚙</div>
+          <h3>Build your SLR(1) Parser</h3>
+          <p>Enter a context-free grammar on the left and click <strong>Build SLR(1) Parser</strong>.</p>
+        </div>
+      </div>
+    </div>
+
+    <!-- ── States ── -->
+    <div id="tab-states" class="tab-content">
+      <div id="statesContent">
+        <div class="empty-state">
+          <div class="icon">📦</div>
+          <h3>No states yet</h3>
+          <p>Build a parser to see the LR(0) canonical collection.</p>
+        </div>
+      </div>
+    </div>
+
+    <!-- ── Table ── -->
+    <div id="tab-table" class="tab-content">
+      <div id="tableContent">
+        <div class="empty-state">
+          <div class="icon">📋</div>
+          <h3>No parse table yet</h3>
+          <p>Build a parser to generate the SLR(1) ACTION/GOTO table.</p>
+        </div>
+      </div>
+    </div>
+
+    <!-- ── Sets ── -->
+    <div id="tab-sets" class="tab-content">
+      <div id="setsContent">
+        <div class="empty-state">
+          <div class="icon">🔣</div>
+          <h3>No sets computed yet</h3>
+          <p>Build a parser to compute FIRST and FOLLOW sets.</p>
+        </div>
+      </div>
+    </div>
+
+    <!-- ── Trace ── -->
+    <div id="tab-trace" class="tab-content">
+      <div id="traceContent">
+        <div class="empty-state">
+          <div class="icon">▶</div>
+          <h3>No parse trace yet</h3>
+          <p>Build a parser and then click <strong>Parse Input</strong>.</p>
+        </div>
+      </div>
+    </div>
+  </main>
+</div>
+
+<script>
+// ══════════════════════════════════════════════════════════════════
+// GRAMMAR ENGINE (self-contained in browser)
+// ══════════════════════════════════════════════════════════════════
+
+class Grammar {
+  constructor(productions) {
+    this.productions = productions;
+    this.startSymbol = productions[0].lhs;
+    this.augmentedStart = this.startSymbol + "'";
+    this.augmented = [
+      { lhs: this.augmentedStart, rhs: [this.startSymbol] },
+      ...productions,
+    ];
+    this.terminals = new Set();
+    this.nonTerminals = new Set();
+    this._computeSymbols();
+    this.firstSets = {};
+    this.followSets = {};
+    this._computeFirst();
+    this._computeFollow();
+  }
+
+  _computeSymbols() {
+    for (const p of this.augmented) this.nonTerminals.add(p.lhs);
+    for (const p of this.augmented)
+      for (const s of p.rhs)
+        if (!this.nonTerminals.has(s) && s !== 'ε') this.terminals.add(s);
+    this.terminals.add('$');
+  }
+
+  first(symbols) {
+    const result = new Set();
+    if (!symbols.length) { result.add('ε'); return result; }
+    for (let i = 0; i < symbols.length; i++) {
+      const sym = symbols[i];
+      if (sym === 'ε') { result.add('ε'); break; }
+      if (this.terminals.has(sym)) { result.add(sym); break; }
+      const f = this.firstSets[sym] || new Set();
+      for (const t of f) if (t !== 'ε') result.add(t);
+      if (!f.has('ε')) break;
+      if (i === symbols.length - 1) result.add('ε');
+    }
+    return result;
+  }
+
+  _computeFirst() {
+    for (const nt of this.nonTerminals) this.firstSets[nt] = new Set();
+    let changed = true;
+    while (changed) {
+      changed = false;
+      for (const { lhs, rhs } of this.augmented) {
+        const before = this.firstSets[lhs].size;
+        if (rhs.length === 1 && rhs[0] === 'ε') this.firstSets[lhs].add('ε');
+        else for (const t of this.first(rhs)) this.firstSets[lhs].add(t);
+        if (this.firstSets[lhs].size > before) changed = true;
+      }
+    }
+  }
+
+  _computeFollow() {
+    for (const nt of this.nonTerminals) this.followSets[nt] = new Set();
+    this.followSets[this.augmentedStart].add('$');
+    let changed = true;
+    while (changed) {
+      changed = false;
+      for (const { lhs, rhs } of this.augmented) {
+        for (let i = 0; i < rhs.length; i++) {
+          const B = rhs[i];
+          if (!this.nonTerminals.has(B)) continue;
+          const before = this.followSets[B].size;
+          const beta = rhs.slice(i + 1);
+          const fBeta = this.first(beta);
+          for (const t of fBeta) if (t !== 'ε') this.followSets[B].add(t);
+          if (fBeta.has('ε') || beta.length === 0)
+            for (const t of this.followSets[lhs]) this.followSets[B].add(t);
+          if (this.followSets[B].size > before) changed = true;
+        }
+      }
+    }
+  }
+
+  static parse(text) {
+    const prods = [];
+    for (const line of text.trim().split('\n').filter(l => l.trim())) {
+      const [lhsPart, rhsPart] = line.split(/->|→/).map(s => s.trim());
+      if (!lhsPart || !rhsPart) throw new Error(`Bad line: ${line}`);
+      for (const alt of rhsPart.split('|').map(s => s.trim())) {
+        prods.push({ lhs: lhsPart, rhs: alt === 'ε' ? ['ε'] : alt.split(/\s+/) });
+      }
+    }
+    return prods;
+  }
+}
+
+// ── LR(0) Items ──
+class LR0Item {
+  constructor(idx, dot, prod) {
+    this.prodIndex = idx; this.dot = dot; this.production = prod;
+    this.key = `${idx}:${dot}`;
+  }
+  nextSymbol() {
+    if (this.dot >= this.production.rhs.length) return null;
+    const s = this.production.rhs[this.dot];
+    return s === 'ε' ? null : s;
+  }
+  isComplete() {
+    return this.dot >= this.production.rhs.length ||
+      (this.production.rhs.length === 1 && this.production.rhs[0] === 'ε');
+  }
+  advance() { return new LR0Item(this.prodIndex, this.dot + 1, this.production); }
+  toString() {
+    const rhs = [...this.production.rhs];
+    rhs.splice(this.dot, 0, '•');
+    return `${this.production.lhs} → ${rhs.join(' ')}`;
+  }
+}
+
+class LR0Automaton {
+  constructor(grammar) {
+    this.grammar = grammar;
+    this.states = [];
+    this.transitions = {};
+    this._map = new Map();
+    this._build();
+  }
+
+  _key(items) { return items.map(i => i.key).sort().join('|'); }
+
+  _closure(items) {
+    const map = new Map(items.map(i => [i.key, i]));
+    let changed = true;
+    while (changed) {
+      changed = false;
+      for (const item of [...map.values()]) {
+        const sym = item.nextSymbol();
+        if (!sym || !this.grammar.nonTerminals.has(sym)) continue;
+        for (let i = 0; i < this.grammar.augmented.length; i++) {
+          const prod = this.grammar.augmented[i];
+          if (prod.lhs !== sym) continue;
+          const ni = new LR0Item(i, 0, prod);
+          if (!map.has(ni.key)) { map.set(ni.key, ni); changed = true; }
+        }
+      }
+    }
+    return [...map.values()];
+  }
+
+  _goto(items, sym) {
+    const moved = items.filter(i => i.nextSymbol() === sym).map(i => i.advance());
+    return moved.length ? this._closure(moved) : null;
+  }
+
+  _build() {
+    const start = this._closure([new LR0Item(0, 0, this.grammar.augmented[0])]);
+    this.states.push(start);
+    this._map.set(this._key(start), 0);
+    const q = [0];
+    while (q.length) {
+      const si = q.shift();
+      this.transitions[si] = {};
+      const syms = new Set(this.states[si].map(i => i.nextSymbol()).filter(Boolean));
+      for (const sym of syms) {
+        const next = this._goto(this.states[si], sym);
+        if (!next) continue;
+        const k = this._key(next);
+        let ni = this._map.has(k) ? this._map.get(k) : this.states.length;
+        if (!this._map.has(k)) { this._map.set(k, ni); this.states.push(next); q.push(ni); }
+        this.transitions[si][sym] = ni;
+      }
+    }
+  }
+}
+
+// ── SLR(1) Parser Engine ──
+class SLR1Engine {
+  constructor(grammarText) {
+    const prods = Grammar.parse(grammarText);
+    this.grammar = new Grammar(prods);
+    this.automaton = new LR0Automaton(this.grammar);
+    this.action = {};
+    this.goto = {};
+    this.conflicts = [];
+    this._buildTables();
+  }
+
+  _set(s, t, val) {
+    if (this.action[s][t]) {
+      this.conflicts.push({ state: s, terminal: t, a: this.action[s][t], b: val });
+      return;
+    }
+    this.action[s][t] = val;
+  }
+
+  _buildTables() {
+    const { grammar, automaton } = this;
+    for (let s = 0; s < automaton.states.length; s++) {
+      this.action[s] = {};
+      this.goto[s] = {};
+      const trans = automaton.transitions[s] || {};
+      for (const [sym, ns] of Object.entries(trans)) {
+        if (grammar.terminals.has(sym)) this._set(s, sym, { type: 'shift', state: ns });
+        else if (grammar.nonTerminals.has(sym)) this.goto[s][sym] = ns;
+      }
+      for (const item of automaton.states[s]) {
+        if (!item.isComplete()) continue;
+        const prod = grammar.augmented[item.prodIndex];
+        if (prod.lhs === grammar.augmentedStart) {
+          this._set(s, '$', { type: 'accept' });
+        } else {
+          for (const t of grammar.followSets[prod.lhs])
+            this._set(s, t, { type: 'reduce', prodIndex: item.prodIndex, production: prod });
+        }
+      }
+    }
+  }
+
+  parse(inputStr) {
+    const tokens = inputStr.trim().split(/\s+/).filter(Boolean);
+    tokens.push('$');
+    const stack = [0], symStack = [];
+    let ip = 0;
+    const steps = [];
+
+    for (let limit = 0; limit < 500; limit++) {
+      const state = stack[stack.length - 1];
+      const token = tokens[ip];
+      const a = this.action[state]?.[token];
+      steps.push({
+        step: steps.length + 1,
+        stack: [...stack],
+        symStack: [...symStack],
+        input: tokens.slice(ip),
+        action: a ? (a.type === 'shift' ? `Shift, go to ${a.state}` :
+          a.type === 'reduce' ? `Reduce by ${a.production.lhs} → ${a.production.rhs.join(' ')}` : 'ACCEPT') : 'ERROR',
+        actionType: a?.type || 'error'
+      });
+
+      if (!a) return { accepted: false, steps, error: `Parse error at '${token}' in state ${state}. Expected: ${Object.keys(this.action[state] || {}).join(', ')}` };
+      if (a.type === 'shift') { symStack.push(token); stack.push(a.state); ip++; }
+      else if (a.type === 'reduce') {
+        const rhs = a.production.rhs[0] === 'ε' ? [] : a.production.rhs;
+        for (let i = 0; i < rhs.length; i++) { stack.pop(); symStack.pop(); }
+        const g = this.goto[stack[stack.length - 1]][a.production.lhs];
+        symStack.push(a.production.lhs); stack.push(g);
+      } else { return { accepted: true, steps }; }
+    }
+    return { accepted: false, steps, error: 'Too many steps' };
+  }
+}
+
+// ══════════════════════════════════════════════════════════════════
+// UI
+// ══════════════════════════════════════════════════════════════════
+
+const EXAMPLES = {
+  expr: `E -> E + T | T\nT -> T * F | F\nF -> ( E ) | id`,
+  simple: `S -> C C\nC -> c C | d`,
+  assign: `S -> L = R | R\nL -> * R | id\nR -> L`,
+  epsilon: `S -> A B\nA -> a | ε\nB -> b`,
+};
+
+let engine = null;
+
+function loadExample(key) {
+  document.getElementById('grammarInput').value = EXAMPLES[key];
+}
+
+function setStatus(type, text) {
+  const dot = document.getElementById('statusDot');
+  const msg = document.getElementById('statusText');
+  dot.className = 'status-dot ' + type;
+  msg.textContent = text;
+}
+
+function switchTab(name) {
+  document.querySelectorAll('.tab').forEach(t => t.classList.remove('active'));
+  document.querySelectorAll('.tab-content').forEach(t => t.classList.remove('active'));
+  document.querySelector(`.tab[onclick*="${name}"]`).classList.add('active');
+  document.getElementById('tab-' + name).classList.add('active');
+}
+
+function buildParser() {
+  const grammarText = document.getElementById('grammarInput').value.trim();
+  if (!grammarText) return setStatus('err', 'Enter a grammar first');
+
+  try {
+    engine = new SLR1Engine(grammarText);
+    setStatus('ok', `Built: ${engine.automaton.states.length} states, ${engine.conflicts.length} conflicts`);
+    renderOverview();
+    renderStates();
+    renderTable();
+    renderSets();
+    document.getElementById('traceContent').innerHTML = `<div class="empty-state"><div class="icon">▶</div><h3>Parser ready</h3><p>Enter an input string and click <strong>Parse Input</strong>.</p></div>`;
+    if (engine.conflicts.length > 0) setStatus('warn', `⚠ ${engine.conflicts.length} conflict(s) detected — not a valid SLR(1) grammar`);
+  } catch (e) {
+    setStatus('err', 'Grammar error: ' + e.message);
+    document.getElementById('overviewContent').innerHTML = `<div class="empty-state"><div class="icon">❌</div><h3>Grammar Error</h3><p>${e.message}</p></div>`;
+  }
+}
+
+function parseInput() {
+  if (!engine) return setStatus('err', 'Build a parser first');
+  const input = document.getElementById('inputString').value.trim();
+  if (!input) return setStatus('err', 'Enter an input string');
+
+  const result = engine.parse(input);
+  renderTrace(result);
+  setStatus(result.accepted ? 'ok' : 'err',
+    result.accepted ? `✓ ACCEPTED: "${input}"` : `✗ REJECTED: ${result.error || 'Parse failed'}`);
+  switchTab('trace');
+}
+
+// ── Renderers ──
+
+function renderOverview() {
+  const g = engine.grammar;
+  const prods = engine.grammar.augmented.slice(1); // skip augmented
+  let html = `
+    <div style="display:grid;grid-template-columns:1fr 1fr;gap:16px;margin-bottom:20px">
+      <div class="card">
+        <div class="card-header">📊 Grammar Summary</div>
+        <div class="card-body" style="display:grid;grid-template-columns:1fr 1fr;gap:12px">
+          <div style="background:var(--surface2);border:1px solid var(--border);border-radius:8px;padding:14px;text-align:center">
+            <div style="font-size:28px;font-weight:700;color:var(--accent)">${engine.automaton.states.length}</div>
+            <div style="font-size:12px;color:var(--text-muted);margin-top:2px">LR(0) States</div>
+          </div>
+          <div style="background:var(--surface2);border:1px solid var(--border);border-radius:8px;padding:14px;text-align:center">
+            <div style="font-size:28px;font-weight:700;color:var(--accent4)">${prods.length}</div>
+            <div style="font-size:12px;color:var(--text-muted);margin-top:2px">Productions</div>
+          </div>
+          <div style="background:var(--surface2);border:1px solid var(--border);border-radius:8px;padding:14px;text-align:center">
+            <div style="font-size:28px;font-weight:700;color:var(--accent2)">${g.terminals.size - 1}</div>
+            <div style="font-size:12px;color:var(--text-muted);margin-top:2px">Terminals</div>
+          </div>
+          <div style="background:var(--surface2);border:1px solid var(--border);border-radius:8px;padding:14px;text-align:center">
+            <div style="font-size:28px;font-weight:700;color:${engine.conflicts.length > 0 ? 'var(--accent3)' : 'var(--accent2)'}">${engine.conflicts.length}</div>
+            <div style="font-size:12px;color:var(--text-muted);margin-top:2px">Conflicts</div>
+          </div>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="card-header">📜 Productions</div>
+        <div class="card-body">
+          <div class="productions-list">
+            ${engine.grammar.augmented.map((p, i) => `
+              <div class="prod-item">
+                <span class="prod-index">${i}</span>
+                <span class="prod-lhs">${p.lhs}</span>
+                <span class="prod-arrow">→</span>
+                <span class="prod-rhs">${p.rhs.join(' ')}</span>
+              </div>`).join('')}
+          </div>
+        </div>
+      </div>
+    </div>`;
+
+  if (engine.conflicts.length > 0) {
+    html += `<div class="conflict-banner">⚠ <strong>${engine.conflicts.length} conflict(s)</strong> found — this grammar is not SLR(1). ${engine.conflicts.map(c => `State ${c.state}, token '${c.terminal}': ${c.a.type}/${c.b.type}`).join('; ')}</div>`;
+  } else {
+    html += `<div style="padding:12px 16px;background:#23863622;border:1px solid #23863666;border-radius:8px;color:var(--accent2);font-size:13px;margin-bottom:16px">✓ No conflicts detected — valid SLR(1) grammar</div>`;
+  }
+
+  html += `<div class="card">
+    <div class="card-header">🔣 Symbol Sets</div>
+    <div class="card-body">
+      <div style="display:grid;grid-template-columns:1fr 1fr;gap:12px">
+        <div>
+          <div class="section-label" style="margin-bottom:8px">Non-Terminals</div>
+          <div style="display:flex;flex-wrap:wrap;gap:6px">
+            ${[...g.nonTerminals].map(nt => `<span style="padding:3px 10px;background:var(--surface2);border:1px solid var(--border);border-radius:6px;font-family:'JetBrains Mono',monospace;font-size:12px;color:var(--accent4)">${nt}</span>`).join('')}
+          </div>
+        </div>
+        <div>
+          <div class="section-label" style="margin-bottom:8px">Terminals (incl. $)</div>
+          <div style="display:flex;flex-wrap:wrap;gap:6px">
+            ${[...g.terminals].map(t => `<span style="padding:3px 10px;background:var(--surface2);border:1px solid var(--border);border-radius:6px;font-family:'JetBrains Mono',monospace;font-size:12px;color:var(--accent)">${t}</span>`).join('')}
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>`;
+
+  document.getElementById('overviewContent').innerHTML = html;
+}
+
+function renderStates() {
+  const states = engine.automaton.states;
+  const trans = engine.automaton.transitions;
+  const g = engine.grammar;
+
+  let html = `<div class="states-grid">`;
+  for (let i = 0; i < states.length; i++) {
+    const items = states[i];
+    const t = trans[i] || {};
+    html += `
+      <div class="state-card">
+        <div class="state-card-header">State I${i}</div>
+        <div class="state-items">
+          ${items.map(item => {
+            const s = item.toString().replace('•', '<span class="dot">•</span>');
+            return `<div class="state-item">${s}</div>`;
+          }).join('')}
+        </div>
+        ${Object.entries(t).length ? `
+        <div class="state-transitions">
+          ${Object.entries(t).map(([sym, ns]) => `
+            <span class="transition-tag ${g.terminals.has(sym) ? 'terminal' : 'nonterminal'}">${sym}→${ns}</span>
+          `).join('')}
+        </div>` : ''}
+      </div>`;
+  }
+  html += `</div>`;
+  document.getElementById('statesContent').innerHTML = html;
+}
+
+function renderTable() {
+  const g = engine.grammar;
+  const terminals = [...g.terminals].sort((a, b) => a === '$' ? 1 : b === '$' ? -1 : a.localeCompare(b));
+  const nonTerminals = [...g.nonTerminals].filter(nt => nt !== g.augmentedStart);
+
+  let html = `<div class="card"><div class="card-header">📋 SLR(1) ACTION / GOTO Table</div><div class="card-body table-scroll"><table>
+    <thead>
+      <tr>
+        <th rowspan="2">State</th>
+        <th colspan="${terminals.length}" class="section-header">ACTION</th>
+        <th colspan="${nonTerminals.length}" class="section-header-goto">GOTO</th>
+      </tr>
+      <tr>
+        ${terminals.map(t => `<th>${t}</th>`).join('')}
+        ${nonTerminals.map(nt => `<th>${nt}</th>`).join('')}
+      </tr>
+    </thead>
+    <tbody>`;
+
+  for (let s = 0; s < engine.automaton.states.length; s++) {
+    html += `<tr><td class="state-col">${s}</td>`;
+    for (const t of terminals) {
+      const a = engine.action[s]?.[t];
+      if (!a) { html += `<td></td>`; continue; }
+      if (a.type === 'shift') html += `<td class="shift">s${a.state}</td>`;
+      else if (a.type === 'reduce') html += `<td class="reduce">r${a.prodIndex}</td>`;
+      else html += `<td class="accept">acc</td>`;
+    }
+    for (const nt of nonTerminals) {
+      const g2 = engine.goto[s]?.[nt];
+      html += g2 !== undefined ? `<td class="goto-val">${g2}</td>` : `<td></td>`;
+    }
+    html += `</tr>`;
+  }
+
+  html += `</tbody></table></div>`;
+
+  // Legend
+  html += `<div style="padding:12px 18px;border-top:1px solid var(--border);display:flex;gap:20px;font-size:12px;font-family:'JetBrains Mono',monospace">
+    <span><span class="shift">sN</span> = shift to state N</span>
+    <span><span class="reduce">rN</span> = reduce by production N</span>
+    <span><span class="accept">acc</span> = accept</span>
+  </div></div>`;
+
+  // Production reference
+  html += `<div class="card" style="margin-top:16px"><div class="card-header">Production Reference</div><div class="card-body"><div class="productions-list">
+    ${engine.grammar.augmented.map((p, i) => `
+      <div class="prod-item">
+        <span class="prod-index">${i}</span>
+        <span class="prod-lhs">${p.lhs}</span>
+        <span class="prod-arrow">→</span>
+        <span class="prod-rhs">${p.rhs.join(' ')}</span>
+      </div>`).join('')}
+  </div></div></div>`;
+
+  document.getElementById('tableContent').innerHTML = html;
+}
+
+function renderSets() {
+  const g = engine.grammar;
+  const nts = [...g.nonTerminals].filter(nt => nt !== g.augmentedStart);
+
+  let html = `<div class="sets-grid">
+    <div class="card">
+      <div class="card-header">FIRST Sets</div>
+      <div class="card-body" style="display:flex;flex-direction:column;gap:8px">
+        ${nts.map(nt => `
+          <div class="set-item">
+            <span class="set-nt">FIRST(${nt})</span>
+            <span class="set-eq">=</span>
+            <span class="set-vals">{ ${[...g.firstSets[nt]].join(', ')} }</span>
+          </div>`).join('')}
+      </div>
+    </div>
+    <div class="card">
+      <div class="card-header">FOLLOW Sets</div>
+      <div class="card-body" style="display:flex;flex-direction:column;gap:8px">
+        ${nts.map(nt => `
+          <div class="set-item">
+            <span class="set-nt">FOLLOW(${nt})</span>
+            <span class="set-eq">=</span>
+            <span class="set-vals">{ ${[...g.followSets[nt]].join(', ')} }</span>
+          </div>`).join('')}
+      </div>
+    </div>
+  </div>`;
+
+  document.getElementById('setsContent').innerHTML = html;
+}
+
+function renderTrace(result) {
+  let banner = result.accepted
+    ? `<div class="result-banner accepted" style="margin-bottom:16px">✓ ACCEPTED — Input string is valid!</div>`
+    : `<div class="result-banner rejected" style="margin-bottom:16px">✗ REJECTED — ${result.error || 'Parse error'}</div>`;
+
+  let html = banner + `<div class="card trace-table">
+    <div class="card-header">Step-by-step Parse Trace</div>
+    <div class="table-scroll">
+    <table>
+      <thead>
+        <tr>
+          <th>#</th>
+          <th>Stack (States)</th>
+          <th>Symbol Stack</th>
+          <th>Remaining Input</th>
+          <th>Action</th>
+        </tr>
+      </thead>
+      <tbody>
+        ${result.steps.map((s, i) => `
+          <tr>
+            <td>${s.step}</td>
+            <td><div class="stack-display">${s.stack.join(' ')}</div></td>
+            <td><div class="stack-display">${s.symStack.length ? s.symStack.join(' ') : '—'}</div></td>
+            <td style="font-family:'JetBrains Mono',monospace;font-size:11px">${s.input.join(' ')}</td>
+            <td class="trace-action ${s.actionType}">${s.action}</td>
+          </tr>`).join('')}
+      </tbody>
+    </table>
+    </div>
+  </div>`;
+
+  document.getElementById('traceContent').innerHTML = html;
+}
+
+// Auto-build on load
+window.onload = () => buildParser();
+</script>
+</body>
+</html>
